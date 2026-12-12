@@ -1,3 +1,4 @@
+
 name: Build Prestige Android ARM64
 
 on:
@@ -7,6 +8,7 @@ jobs:
   build:
     name: Build Fabric JAR with Android arm64-v8a native
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -16,13 +18,16 @@ jobs:
         run: |
           set -euo pipefail
           ARCHIVE="$(find . -maxdepth 1 -type f -iname '*source*.zip' -print -quit)"
+
           if [ -z "$ARCHIVE" ]; then
             echo 'Source ZIP not found in repository root.'
             echo 'Upload OpenPrestige-Android-ARM64-N-source.zip to the repository root.'
             exit 1
           fi
+
           mkdir -p extracted
           unzip -q "$ARCHIVE" -d extracted
+
           if [ ! -f extracted/openprestige/build.gradle ] || [ ! -f extracted/openprestige/scripts/build_imgui_core.py ]; then
             echo 'The ZIP does not contain the expected openprestige source project.'
             find extracted -maxdepth 3 -type f | head -80
@@ -37,6 +42,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: ''
 
       - name: Install native build tools and Android NDK
         shell: bash
@@ -52,10 +61,13 @@ jobs:
         run: |
           set -euo pipefail
           cd extracted/openprestige
+
           python3 scripts/build_imgui_core.py \
             --output build/android-natives/android-aarch64 \
             --android-ndk "$ANDROID_HOME/ndk/27.2.12479018"
+
           test -s build/android-natives/android-aarch64/libimgui-java64.so
+
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h \
             build/android-natives/android-aarch64/libimgui-java64.so
 
@@ -71,9 +83,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           JAR="$(find extracted/openprestige/build/libs -maxdepth 1 -type f -name 'prestige-*.jar' ! -name '*-dev.jar' ! -name '*-sources.jar' -print -quit)"
+
           test -n "$JAR"
+
           unzip -l "$JAR" | grep 'prestige-natives/android-aarch64/libimgui-java64.so'
+
           mkdir -p release
           cp "$JAR" release/
 
