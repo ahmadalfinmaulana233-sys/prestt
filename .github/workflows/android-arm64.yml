@@ -1,0 +1,51 @@
+
+name: Build Prestige Android ARM64
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract source
+        run: |
+          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          test -n "$ARCHIVE"
+          mkdir extracted
+          unzip -q "$ARCHIVE" -d extracted
+          test -f extracted/openprestige/build.gradle
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+          sdkmanager "ndk;27.2.12479018"
+
+      - name: Build Android ARM64
+        run: |
+          cd extracted/openprestige
+          python3 scripts/build_imgui_core.py \
+            --output build/android-natives/android-aarch64 \
+            --android-ndk "$ANDROID_HOME/ndk/27.2.12479018"
+          chmod +x gradlew
+          ./gradlew remapJar --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prestige-android-arm64
+          path: |
+            extracted/openprestige/build/libs/prestige-*.jar
+            !extracted/openprestige/build/libs/*-dev.jar
+            !extracted/openprestige/build/libs/*-sources.jar
+          if-no-files-found: error
